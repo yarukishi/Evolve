@@ -1,4 +1,4 @@
-import { global, seededRandom, p_on, breakdown } from './vars.js';
+import { global, seededRandom, p_on, breakdown, defer_redraw, redraw_queue } from './vars.js';
 import { vBind, popover, tagEvent, calcQueueMax, calcRQueueMax, clearElement, adjustCosts, decodeStructId, timeCheck, arpaTimeCheck, hoovedRename } from './functions.js';
 import { races } from './races.js';
 import { actions, checkCityRequirements, housingLabel, wardenLabel, updateQueueNames, checkAffordable, drawTech, drawCity } from './actions.js';
@@ -377,6 +377,10 @@ export function govern(){
 }
 
 export function defineGovernor(){
+    if (defer_redraw){
+        redraw_queue.add(defineGovernor);
+        return;
+    }
     if (!global.settings.tabLoad && (global.settings.civTabs !== 2 || global.settings.govTabs !== 0)){
         return;
     }

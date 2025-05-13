@@ -61,6 +61,14 @@ export var message_logs = {
 export const message_filters = ['all','progress','queue','building_queue','research_queue','combat','spy','events','major_events','minor_events','achievements','hell'];
 export var callback_queue = new Map();
 export var active_rituals = {};
+export var redraw_queue = new Set();
+export var defer_redraw = false;
+export function set_defer_redraw(){
+    defer_redraw = true;
+}
+export function clear_defer_redraw(){
+    defer_redraw = false;
+}
 
 Math.rand = function(min, max) {
     return Math.floor(Math.random() * (max - min)) + min;

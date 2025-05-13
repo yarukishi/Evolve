@@ -1,4 +1,4 @@
-import { global, save, message_logs, message_filters, webWorker, keyMultiplier, intervals, resizeGame, atrack, p_on, quantum_level, tmp_vars } from './vars.js';
+import { global, save, message_logs, message_filters, webWorker, keyMultiplier, intervals, resizeGame, atrack, p_on, quantum_level, tmp_vars, defer_redraw, redraw_queue } from './vars.js';
 import { loc } from './locale.js';
 import { races, traits, genus_def, traitSkin, fathomCheck } from './races.js';
 import { actions, actionDesc } from './actions.js';
@@ -446,6 +446,10 @@ export function calcRQueueMax(){
 }
 
 export function buildQueue(){
+    if (defer_redraw){
+        redraw_queue.add(buildQueue);
+        return;
+    }
     clearDragQueue();
     clearElement($('#buildQueue'));
     $('#buildQueue').append($(`

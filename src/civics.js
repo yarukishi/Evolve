@@ -1,4 +1,4 @@
-import { global, seededRandom, keyMultiplier, sizeApproximation, p_on } from './vars.js';
+import { global, seededRandom, keyMultiplier, sizeApproximation, p_on, defer_redraw, redraw_queue } from './vars.js';
 import { loc } from './locale.js';
 import { calcPrestige, clearElement, popover, clearPopper, vBind, timeFormat, modRes, messageQueue, genCivName, darkEffect, eventActive, easterEgg, trickOrTreat } from './functions.js';
 import { universeAffix } from './achieve.js';
@@ -24,6 +24,10 @@ export function defineGovernment(define){
         return;
     }
 
+    if (defer_redraw){
+        redraw_queue.add(defineGovernment);
+        return;
+    }
     if (!global.settings.tabLoad && (global.settings.civTabs !== 2 || global.settings.govTabs !== 0)){
         return;
     }
@@ -74,6 +78,10 @@ export function defineGovernment(define){
 export function defineGarrison(){
     commisionGarrison();
 
+    if (defer_redraw){
+        redraw_queue.add(defineGarrison);
+        return;
+    }
     if (!global.settings.tabLoad && (global.settings.civTabs !== 2 || global.settings.govTabs !== 3)){
         return;
     }

@@ -1,4 +1,4 @@
-import { global, p_on, support_on, sizeApproximation, keyMap } from './vars.js';
+import { global, p_on, support_on, sizeApproximation, keyMap, defer_redraw, redraw_queue } from './vars.js';
 import { vBind, clearElement, popover, clearPopper, messageQueue, powerCostMod, powerModifier, spaceCostMultiplier, deepClone, calcPrestige, flib, darkEffect, adjustCosts, get_qlevel, timeCheck, timeFormat, buildQueue } from './functions.js';
 import { races, traits, orbitLength } from './races.js';
 import { spatialReasoning, unlockContainers } from './resources.js';
@@ -4044,6 +4044,10 @@ export function checkPathRequirements(era,region,action){
 }
 
 export function renderTauCeti(){
+    if (defer_redraw){
+        redraw_queue.add(renderTauCeti);
+        return;
+    }
     if (!global.settings.tabLoad && (global.settings.civTabs !== 1 || global.settings.spaceTabs !== 6)){
         return;
     }
@@ -4110,6 +4114,10 @@ export function renderTauCeti(){
 }
 
 export function drawShipYard(){
+    if (defer_redraw){
+        redraw_queue.add(drawShipYard);
+        return;
+    }
     if (!global.settings.tabLoad && (global.settings.civTabs !== 2 || global.settings.govTabs !== 5)){
         return;
     }
@@ -4987,6 +4995,10 @@ function shipyardShipCompare(a,b){
 }
 
 function drawShips(){
+    if (defer_redraw){
+        redraw_queue.add(drawShips);
+        return;
+    }
     if (!global.settings.tabLoad && (global.settings.civTabs !== 2 || global.settings.govTabs !== 5)){
         return;
     }

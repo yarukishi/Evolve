@@ -1,4 +1,4 @@
-import { global, keyMultiplier, sizeApproximation, srSpeak, p_on, support_on } from './vars.js';
+import { global, keyMultiplier, sizeApproximation, srSpeak, p_on, support_on, defer_redraw, redraw_queue } from './vars.js';
 import { clearElement, popover, clearPopper, flib, fibonacci, eventActive, timeFormat, vBind, messageQueue, adjustCosts, calcQueueMax, calcRQueueMax, buildQueue, calcPrestige, calc_mastery, darkEffect, easterEgg, trickOrTreat, getTraitDesc, removeFromQueue, arpaTimeCheck, deepClone } from './functions.js';
 import { actions, updateQueueNames, drawTech, drawCity, addAction, removeAction, wardenLabel, checkCosts, structName } from './actions.js';
 import { races, traits, cleanAddTrait, cleanRemoveTrait, combineTraits, traitSkin, fathomCheck, planetTraits, setTraitRank, traitRank } from './races.js';
@@ -1742,6 +1742,10 @@ function costMultiplier(project,offset,base,multiplier,wiki){
 }
 
 function physics(){
+    if (defer_redraw){
+        redraw_queue.add(physics);
+        return;
+    }
     if (global.tech['high_tech'] && global.tech.high_tech >= 6){
         let parent = $('#arpaPhysics');
         clearElement(parent);
@@ -1776,6 +1780,10 @@ function dragGeneticsList(){
 }
 
 function genetics(){
+    if (defer_redraw){
+        redraw_queue.add(genetics);
+        return;
+    }
     let parent = $('#arpaGenetics');
     clearGeneticsDrag();
     clearElement(parent);
@@ -2406,6 +2414,10 @@ function bindTrait(breakdown,trait){
 }
 
 function crispr(){
+    if (defer_redraw){
+        redraw_queue.add(crispr);
+        return;
+    }
     if ((global.tech['genetics'] && global.tech['genetics'] > 3) || global['sim']){
         clearElement($('#arpaCrispr'));
         $('#arpaCrispr').append(`<div class="has-text-warning">${loc('arpa_crispr_desc')}</div>`);
@@ -2415,6 +2427,10 @@ function crispr(){
 }
 
 function blood(){
+    if (defer_redraw){
+        redraw_queue.add(blood);
+        return;
+    }
     if (global.tech['b_stone'] && global.tech['b_stone'] >= 2){
         clearElement($('#arpaBlood'));
         $('#arpaBlood').append(`<div class="has-text-warning">${loc('arpa_blood_desc')}</div>`);

@@ -1,4 +1,4 @@
-import { save, global, seededRandom, webWorker, keyMultiplier, sizeApproximation, p_on, support_on, int_on, gal_on } from './vars.js';
+import { save, global, seededRandom, webWorker, keyMultiplier, sizeApproximation, p_on, support_on, int_on, gal_on, defer_redraw, redraw_queue } from './vars.js';
 import { vBind, messageQueue, clearElement, popover, clearPopper, flib, powerModifier, powerCostMod, calcPrestige, spaceCostMultiplier, darkEffect, eventActive, calcGenomeScore, randomKey, getTraitDesc, deepClone, get_qlevel, timeFormat } from './functions.js';
 import { unlockAchieve, unlockFeat, universeAffix } from './achieve.js';
 import { races, traits, genus_def, genusVars, planetTraits, biomes, traitCostMod } from './races.js';
@@ -6783,9 +6783,26 @@ export function renderSpace(){
     galaxySpace();
 }
 
+function innerSpace(){
+    space('inner');
+}
+
+function outerSpace(){
+    space('outer');
+}
+
 function space(zone){
     if (!zone){
         zone = global.settings.spaceTabs === 5 ? 'outer' : 'inner';
+    }
+    if (defer_redraw){
+        if (zone === 'inner'){
+            redraw_queue.add(innerSpace);
+        }
+        else if (zone === 'outer'){
+            redraw_queue.add(outerSpace);
+        }
+        return;
     }
     if (!global.settings.tabLoad){
         if (global.settings.civTabs !== 1 || ![1,5].includes(global.settings.spaceTabs) || (global.settings.civTabs === 1 && (global.settings.spaceTabs === 1 && zone !== 'inner') || (global.settings.spaceTabs === 5 && zone !== 'outer'))){
@@ -6905,6 +6922,10 @@ function space(zone){
 }
 
 function deepSpace(){
+    if (defer_redraw){
+        redraw_queue.add(deepSpace);
+        return;
+    }
     if (!global.settings.tabLoad && (global.settings.civTabs !== 1 || global.settings.spaceTabs !== 2)){
         return;
     }
@@ -6956,6 +6977,10 @@ function deepSpace(){
 }
 
 function galaxySpace(){
+    if (defer_redraw){
+        redraw_queue.add(galaxySpace);
+        return;
+    }
     if (!global.settings.tabLoad && (global.settings.civTabs !== 1 || global.settings.spaceTabs !== 3)){
         return;
     }

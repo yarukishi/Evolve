@@ -1,4 +1,4 @@
-import { global, keyMultiplier, sizeApproximation, p_on, support_on, quantum_level, callback_queue, active_rituals } from './vars.js';
+import { global, keyMultiplier, sizeApproximation, p_on, support_on, quantum_level, callback_queue, active_rituals, defer_redraw, redraw_queue } from './vars.js';
 import { loc } from './locale.js';
 import { vBind, popover, clearElement, powerGrid, easterEgg, trickOrTreat, binary_limit_test } from './functions.js';
 import { actions, checkCityRequirements, checkPowerRequirements } from './actions.js';
@@ -52,6 +52,10 @@ export function loadIndustry(industry,parent,bind){
 }
 
 export function defineIndustry(){
+    if (defer_redraw){
+        redraw_queue.add(defineIndustry);
+        return;
+    }
     if (!global.settings.tabLoad && (global.settings.civTabs !== 2 || global.settings.govTabs !== 1)){
         return;
     }
@@ -1704,6 +1708,10 @@ export function gridEnabled(c_action,region,p0,p1){
 }
 
 export function setPowerGrid(){
+    if (defer_redraw){
+        redraw_queue.add(setPowerGrid);
+        return;
+    }
     if (!global.settings.tabLoad && (global.settings.civTabs !== 2 || global.settings.govTabs !== 2)){
         return;
     }

@@ -1,4 +1,4 @@
-import { global, seededRandom, keyMultiplier, p_on, support_on, gal_on, spire_on, hell_reports, hell_graphs, sizeApproximation, keyMap } from './vars.js';
+import { global, seededRandom, keyMultiplier, p_on, support_on, gal_on, spire_on, hell_reports, hell_graphs, sizeApproximation, keyMap, defer_redraw, redraw_queue } from './vars.js';
 import { vBind, clearElement, popover, clearPopper, timeFormat, powerCostMod, spaceCostMultiplier, messageQueue, powerModifier, calcPillar, deepClone, popCost, calcPrestige, get_qlevel, shrineBonusActive, getShrineBonus, buildQueue, timeCheck } from './functions.js';
 import { unlockAchieve, alevel, universeAffix } from './achieve.js';
 import { traits, races, fathomCheck, traitCostMod, orbitLength } from './races.js';
@@ -3683,6 +3683,10 @@ export function fortressTech(){
 }
 
 export function renderFortress(){
+    if (defer_redraw){
+        redraw_queue.add(renderFortress);
+        return;
+    }
     if (!global.settings.tabLoad && (global.settings.civTabs !== 1 || global.settings.spaceTabs !== 4)){
         return;
     }
@@ -6381,6 +6385,10 @@ function checkBossResist(boss,weapon){
 }
 
 export function drawMechLab(){
+    if (defer_redraw){
+        redraw_queue.add(drawMechLab);
+        return;
+    }
     if (!global.settings.tabLoad && (global.settings.civTabs !== 2 || global.settings.govTabs !== 4)){
         return;
     }
@@ -7702,6 +7710,10 @@ export function mechRating(mech,boss){
 
 
 export function drawHellObservations(startup){
+    if (!startup && defer_redraw){
+        redraw_queue.add(drawHellObservations);
+        return;
+    }
     if (!global.settings.tabLoad && global.settings.civTabs !== ($(`#mainTabs > nav ul li`).length - 1) && !startup){
         return;
     }
@@ -7765,6 +7777,10 @@ export function drawHellObservations(startup){
 }
 
 function drawHellAnalysis(){
+    if (defer_redraw){
+        redraw_queue.add(drawHellAnalysis);
+        return;
+    }
     if (!global.settings.tabLoad && global.settings.hellTabs !== 1){
         return;
     }
@@ -8221,6 +8237,10 @@ function drawPieChart(info,labels,data,settings){
 }
 
 function drawHellReports(){
+    if (defer_redraw){
+        redraw_queue.add(drawHellReports);
+        return;
+    }
     if (!global.settings.tabLoad && global.settings.hellTabs !== 0){
         return;
     }

@@ -1,4 +1,4 @@
-import { global, seededRandom, save, webWorker, power_generated, keyMultiplier, sizeApproximation, active_rituals } from './vars.js';
+import { global, seededRandom, save, webWorker, power_generated, keyMultiplier, sizeApproximation, active_rituals, defer_redraw, redraw_queue } from './vars.js';
 import { loc } from './locale.js';
 import { defineIndustry } from './industry.js';
 import { setJobName, jobScale, loadFoundry } from './jobs.js';
@@ -8077,6 +8077,10 @@ export function basicRace(skip){
 }
 
 export function renderSupernatural(){
+    if (defer_redraw){
+        redraw_queue.add(renderSupernatural);
+        return;
+    }
     if (!global.settings.tabLoad && (global.settings.civTabs !== 2 || global.settings.govTabs !== 7)){
         return;
     }
@@ -9121,6 +9125,10 @@ function ocularPower(parent){
 }
 
 export function renderPsychicPowers(){
+    if (defer_redraw){
+        redraw_queue.add(renderPsychicPowers);
+        return;
+    }
     if (!global.settings.tabLoad && (global.settings.civTabs !== 2 || global.settings.govTabs !== 6)){
         return;
     }

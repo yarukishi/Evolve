@@ -1,4 +1,4 @@
-import { global, save, seededRandom, webWorker, keyMultiplier, keyMap, srSpeak, sizeApproximation, p_on, support_on, int_on, gal_on, spire_on, tmp_vars, setupStats, callback_queue } from './vars.js';
+import { global, save, seededRandom, webWorker, keyMultiplier, keyMap, srSpeak, sizeApproximation, p_on, support_on, int_on, gal_on, spire_on, tmp_vars, setupStats, callback_queue, clear_defer_redraw, defer_redraw, redraw_queue } from './vars.js';
 import { loc } from './locale.js';
 import { timeCheck, timeFormat, vBind, popover, clearPopper, flib, tagEvent, clearElement, costMultiplier, darkEffect, genCivName, powerModifier, powerCostMod, calcPrestige, adjustCosts, modRes, messageQueue, buildQueue, format_emblem, shrineBonusActive, calc_mastery, calcPillar, calcGenomeScore, getShrineBonus, eventActive, easterEgg, getHalloween, trickOrTreat, deepClone, hoovedRename, get_qlevel } from './functions.js';
 import { unlockAchieve, challengeIcon, alevel, universeAffix, checkAdept } from './achieve.js';
@@ -5367,6 +5367,10 @@ actions.evolution['bunker'] = {
 };
 
 export function drawEvolution(){
+    if (defer_redraw){
+        redraw_queue.add(drawEvolution);
+        return;
+    }
     if (!global.settings.tabLoad && global.settings.civTabs !== 0){
         return;
     }
@@ -6012,6 +6016,10 @@ export function gainTech(action){
 
 export var cLabels = global.settings['cLabels'];
 export function drawCity(){
+    if (defer_redraw){
+        redraw_queue.add(drawCity);
+        return;
+    }
     if (!global.settings.tabLoad && (global.settings.civTabs !== 1 || global.settings.spaceTabs !== 0)){
         return;
     }
@@ -6079,6 +6087,10 @@ export function drawCity(){
 }
 
 export function drawTech(){
+    if (defer_redraw){
+        redraw_queue.add(drawTech);
+        return;
+    }
     if (!global.settings.tabLoad && global.settings.civTabs !== 3){
         return;
     }
@@ -9555,6 +9567,10 @@ function fanaticTrait(trait,rank){
 }
 
 export function resQueue(){
+    if (defer_redraw){
+        redraw_queue.add(resQueue);
+        return;
+    }
     if (!global.settings.tabLoad && global.settings.civTabs !== 3){
         return;
     }
@@ -9741,4 +9757,13 @@ export function doCallbacks(){
         callback_queue.set([c_action, func], args);
     }
     callback_repeat.clear();
+}
+
+export function doRedraws(){
+    // Enable redraws, then process the redraw queue
+    clear_defer_redraw();
+    for (const func of redraw_queue){
+        func();
+    }
+    redraw_queue.clear();
 }

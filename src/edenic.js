@@ -1,4 +1,4 @@
-import { global, p_on, sizeApproximation, seededRandom } from './vars.js';
+import { global, p_on, sizeApproximation, seededRandom, defer_redraw, redraw_queue } from './vars.js';
 import { vBind, clearElement, popover, powerCostMod, spaceCostMultiplier, messageQueue, powerModifier, timeFormat, calcPrestige, clearPopper } from './functions.js';
 import { spatialReasoning } from './resources.js';
 import { actions, payCosts, initStruct, powerOnNewStruct, setAction, storageMultipler, drawTech, bank_vault } from './actions.js';
@@ -2344,6 +2344,10 @@ export function checkEdenRequirements(region,tech){
 }
 
 export function renderEdenic(){
+    if (defer_redraw){
+        redraw_queue.add(renderEdenic);
+        return;
+    }
     if (!global.settings.tabLoad && (global.settings.civTabs !== 1 || global.settings.spaceTabs !== 7)){
         return;
     }

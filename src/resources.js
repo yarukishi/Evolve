@@ -1,4 +1,4 @@
-import { global, tmp_vars, keyMultiplier, breakdown, sizeApproximation, p_on, support_on, active_rituals } from './vars.js';
+import { global, tmp_vars, keyMultiplier, breakdown, sizeApproximation, p_on, support_on, active_rituals, defer_redraw, redraw_queue } from './vars.js';
 import { vBind, clearElement, modRes, flib, calc_mastery, calcPillar, eventActive, easterEgg, trickOrTreat, popover, harmonyEffect, darkEffect, hoovedRename, messageQueue } from './functions.js';
 import { traits, fathomCheck } from './races.js';
 import { templeCount, actions } from './actions.js';
@@ -588,85 +588,127 @@ export function initResourceTabs(tab){
 }
 
 export function drawResourceTab(tab){
-    if (tab === 'market'){
-        if (!global.settings.tabLoad && (global.settings.civTabs !== 4 || global.settings.marketTabs !== 0)){
-            return;
-        }
-        initResourceTabs('market');
-        if (tmp_vars.hasOwnProperty('resource')){
-            Object.keys(tmp_vars.resource).forEach(function(name){
-                let color = tmp_vars.resource[name].color;
-                let tradable = tmp_vars.resource[name].tradable;
-                if (tradable){
-                    var market_item = $(`<div id="market-${name}" class="market-item" v-show="r.display"></div>`);
-                    $('#market').append(market_item);
-                    marketItem(`#market-${name}`,market_item,name,color,true);
-                }
-            });
-        }
-        tradeSummery();
+    switch (tab){
+        case 'market':
+            drawMarketTab();
+            break;
+        case 'storage':
+            drawStorageTab();
+            break;
+        case 'ejector':
+            drawEjectorTab();
+            break;
+        case 'supply':
+            drawSupplyTab();
+            break;
+        case 'alchemy':
+            drawAlchemyTab();
+            break;
     }
-    else if (tab === 'storage'){
-        if (!global.settings.tabLoad && (global.settings.civTabs !== 4 || global.settings.marketTabs !== 1)){
-            return;
-        }
-        initResourceTabs('storage');
-        if (tmp_vars.hasOwnProperty('resource')){
-            Object.keys(tmp_vars.resource).forEach(function(name){
-                let color = tmp_vars.resource[name].color;
-                let stackable = tmp_vars.resource[name].stackable;
-                if (stackable){
-                    var market_item = $(`<div id="stack-${name}" class="market-item" v-show="display"></div>`);
-                    $('#resStorage').append(market_item);
-                    containerItem(`#stack-${name}`,market_item,name,color,true);
-                }
-            });
-        }
-        tradeSummery();
+}
+
+function drawMarketTab(){
+    if (defer_redraw){
+        redraw_queue.add(drawMarketTab);
+        return;
     }
-    else if (tab === 'ejector'){
-        if (!global.settings.tabLoad && (global.settings.civTabs !== 4 || global.settings.marketTabs !== 2)){
-            return;
-        }
-        initResourceTabs('ejector');
-        if (tmp_vars.hasOwnProperty('resource')){
-            Object.keys(tmp_vars.resource).forEach(function(name){
-                let color = tmp_vars.resource[name].color;
-                if (atomic_mass[name]){
-                    loadEjector(name,color);
-                }
-            });
-        }
+    if (!global.settings.tabLoad && (global.settings.civTabs !== 4 || global.settings.marketTabs !== 0)){
+        return;
     }
-    else if (tab === 'supply'){
-        if (!global.settings.tabLoad && (global.settings.civTabs !== 4 || global.settings.marketTabs !== 3)){
-            return;
-        }
-        initResourceTabs('supply');
-        if (tmp_vars.hasOwnProperty('resource')){
-            Object.keys(tmp_vars.resource).forEach(function(name){
-                let color = tmp_vars.resource[name].color;
-                if (supplyValue[name]){
-                    loadSupply(name,color);
-                }
-            });
-        }
+    initMarket();
+    if (tmp_vars.hasOwnProperty('resource')){
+        Object.keys(tmp_vars.resource).forEach(function(name){
+            let color = tmp_vars.resource[name].color;
+            let tradable = tmp_vars.resource[name].tradable;
+            if (tradable){
+                var market_item = $(`<div id="market-${name}" class="market-item" v-show="r.display"></div>`);
+                $('#market').append(market_item);
+                marketItem(`#market-${name}`,market_item,name,color,true);
+            }
+        });
     }
-    else if (tab === 'alchemy'){
-        if (!global.settings.tabLoad && (global.settings.civTabs !== 4 || global.settings.marketTabs !== 4)){
-            return;
-        }
-        initResourceTabs('alchemy');
-        if (tmp_vars.hasOwnProperty('resource')){
-            Object.keys(tmp_vars.resource).forEach(function(name){
-                let color = tmp_vars.resource[name].color;
-                let tradable = tmp_vars.resource[name].tradable;
-                if (tradeRatio[name] && global.race.universe === 'magic'){
-                    global['resource'][name]['basic'] = tradable;
-                    loadAlchemy(name,color,tradable);
-                }
-            });
-        }
+    tradeSummery();
+}
+
+function drawStorageTab(){
+    if (defer_redraw){
+        redraw_queue.add(drawStorageTab);
+        return;
+    }
+    if (!global.settings.tabLoad && (global.settings.civTabs !== 4 || global.settings.marketTabs !== 1)){
+        return;
+    }
+    initStorage();
+    if (tmp_vars.hasOwnProperty('resource')){
+        Object.keys(tmp_vars.resource).forEach(function(name){
+            let color = tmp_vars.resource[name].color;
+            let stackable = tmp_vars.resource[name].stackable;
+            if (stackable){
+                var market_item = $(`<div id="stack-${name}" class="market-item" v-show="display"></div>`);
+                $('#resStorage').append(market_item);
+                containerItem(`#stack-${name}`,market_item,name,color,true);
+            }
+        });
+    }
+    tradeSummery();
+}
+
+function drawEjectorTab(){
+    if (defer_redraw){
+        redraw_queue.add(drawEjectorTab);
+        return;
+    }
+    if (!global.settings.tabLoad && (global.settings.civTabs !== 4 || global.settings.marketTabs !== 2)){
+        return;
+    }
+    initEjector();
+    if (tmp_vars.hasOwnProperty('resource')){
+        Object.keys(tmp_vars.resource).forEach(function(name){
+            let color = tmp_vars.resource[name].color;
+            if (atomic_mass[name]){
+                loadEjector(name,color);
+            }
+        });
+    }
+}
+
+function drawSupplyTab(){
+    if (defer_redraw){
+        redraw_queue.add(drawSupplyTab);
+        return;
+    }
+    if (!global.settings.tabLoad && (global.settings.civTabs !== 4 || global.settings.marketTabs !== 3)){
+        return;
+    }
+    initSupply();
+    if (tmp_vars.hasOwnProperty('resource')){
+        Object.keys(tmp_vars.resource).forEach(function(name){
+            let color = tmp_vars.resource[name].color;
+            if (supplyValue[name]){
+                loadSupply(name,color);
+            }
+        });
+    }
+}
+
+function drawAlchemyTab(){
+    if (defer_redraw){
+        redraw_queue.add(drawAlchemyTab);
+        return;
+    }
+    if (!global.settings.tabLoad && (global.settings.civTabs !== 4 || global.settings.marketTabs !== 4)){
+        return;
+    }
+    initAlchemy();
+    if (tmp_vars.hasOwnProperty('resource')){
+        Object.keys(tmp_vars.resource).forEach(function(name){
+            let color = tmp_vars.resource[name].color;
+            let tradable = tmp_vars.resource[name].tradable;
+            if (tradeRatio[name] && global.race.universe === 'magic'){
+                global['resource'][name]['basic'] = tradable;
+                loadAlchemy(name,color,tradable);
+            }
+        });
     }
 }
 
@@ -761,6 +803,10 @@ export function defineResources(wiki){
 }
 
 export function tradeSummery(){
+    if (defer_redraw){
+        redraw_queue.add(tradeSummery);
+        return;
+    }
     if (global.race.species !== 'protoplasm'){
         loadRouteCounter();
         initGalaxyTrade();
