@@ -8,7 +8,7 @@ import { defineJobs, job_desc, loadFoundry, farmerValue, jobName, jobScale, work
 import { defineIndustry, f_rate, manaCost, setPowerGrid, gridEnabled, gridDefs, nf_resources, replicator, luxGoodPrice, smelterUnlocked, smelterFuelConfig, setupRituals, maxRitualNum, ritual_types } from './industry.js';
 import { checkControlling, garrisonSize, armyRating, govTitle, govCivics, govEffect, weaponTechModifer } from './civics.js';
 import { actions, updateDesc, checkTechRequirements, drawEvolution, BHStorageMulti, storageMultipler, checkAffordable, checkPowerRequirements, drawCity, drawTech, gainTech, housingLabel, updateQueueNames, wardenLabel, planetGeology, resQueue, bank_vault, start_cataclysm, orbitDecayed, postBuild, skipRequirement, structName, templeCount, initStruct, casino_vault, casinoEarn, doCallbacks, cLabels } from './actions.js';
-import { renderSpace, convertSpaceSector, fuel_adjust, int_fuel_adjust, zigguratBonus, planetName, genPlanets, setUniverse, universe_types, gatewayStorage, piracy, spaceTech, universe_affixes, galaxyRegions, gatewayArmada, galaxy_ship_types } from './space.js';
+import { renderSpace, convertSpaceSector, fuel_adjust, int_fuel_adjust, zigguratBonus, planetName, genPlanets, setUniverse, universe_types, gatewayStorage, piracy, spaceTech, universe_affixes, galaxyRegions, gatewayArmada, galaxy_ship_types, paySupportFuel } from './space.js';
 import { renderFortress, bloodwar, soulForgeSoldiers, hellSupression, genSpireFloor, mechRating, mechCollect, updateMechbay, hellguard, buildMechQueue, mechCost } from './portal.js';
 import { asphodelResist, mechStationEffect, renderEdenic } from './edenic.js';
 import { renderTauCeti, syndicate, shipFuelUse, spacePlanetStats, genXYcoord, shipCrewSize, tpStorageMultiplier, tritonWar, sensorRange, erisWar, calcAIDrift, drawMap, tauEnabled, shipCosts, buildTPShipQueue } from './truepath.js';
@@ -2222,18 +2222,6 @@ function fastLoop(){
             }
         }
 
-        if (p_on['s_gate'] && p_on['foothold']){
-            let increment = 2.5;
-            let consume = (p_on['foothold'] * increment);
-            while (consume * time_multiplier > global.resource['Elerium'].amount && consume > 0){
-                consume -= increment;
-                p_on['foothold']--;
-            }
-            breakdown.p.consume.Elerium[loc('galaxy_foothold')] = -(consume);
-            let number = consume * time_multiplier;
-            modRes('Elerium', -(number));
-        }
-
         if(global.race['fasting']){
             const foodBuildings = ["city:tourist_center", "space:spaceport", "int_:starport", "gxy_:starbase"/*, "space:space_station", "space:embassy"*/, "space:space_barracks", "int_:zoo", "eden_:restaurant"];
             //titan quarters is excluded but not necessary because the scenario is incompatible with true path.
@@ -2260,129 +2248,142 @@ function fastLoop(){
         [
             { a: 'space', r: 'spc_moon', s: 'moon_base', g: 'moon' },
             { a: 'space', r: 'spc_red', s: 'spaceport', g: 'red' },
+            { a: 'space', r: 'spc_belt', s: 'space_station', g: 'belt' },
             { a: 'space', r: 'spc_titan', s: 'electrolysis', g: 'titan' },
             { a: 'space', r: 'spc_titan', r2: 'spc_enceladus', s: 'titan_spaceport', g: 'enceladus' },
             { a: 'space', r: 'spc_eris', s: 'drone_control', g: 'eris' },
+            { a: 'interstellar', r: 'int_alpha', s: 'starport', g: 'alpha' },
+            { a: 'interstellar', r: 'int_nebula', s: 'nexus', g: 'nebula' },
+            { a: 'galaxy', r: 'gxy_gateway', s: 'starbase', g: 'gateway', skip: true }, // Currently out of scope to merge this loop with the one for gateway
+            { a: 'galaxy', r: 'gxy_alien2', s: 'foothold', g: 'alien2' },
             { a: 'tauceti', r: 'tau_home', s: 'orbital_station', g: 'tau_home' },
             { a: 'tauceti', r: 'tau_red', s: 'orbital_platform', g: 'tau_red' },
             { a: 'tauceti', r: 'tau_roid', s: 'patrol_ship', g: 'tau_roid', oc: true },
+            { a: 'portal', r: 'prtl_ruins', s: 'guard_post', g: 'ruins', skip: true }, // Ruins support is not used for anything
+            { a: 'portal', r: 'prtl_lake', s: 'harbor', g: 'lake' },
+            { a: 'portal', r: 'prtl_spire', s: 'purifier', g: 'spire' },
             { a: 'eden', r: 'eden_asphodel', s: 'encampment', g: 'asphodel' },
         ].forEach(function(sup){
             sup['r2'] = sup['r2'] || sup.r;
-            if (global[sup.a][sup.s] && global[sup.a][sup.s].count > 0){
-                if (!p_structs.includes(`${sup.r}:${sup.s}`)){
-                    p_on[sup.s] = global[sup.a][sup.s].on;
-                }
-
-                if (actions[sup.a][sup.r][sup.s].hasOwnProperty('support_fuel')){
-                    let s_fuels = actions[sup.a][sup.r][sup.s].support_fuel();
-                    if (!Array.isArray(s_fuels)){
-                        s_fuels = [s_fuels];
-                    }
-                    for (let j=0; j<s_fuels.length; j++){
-                        let fuel = s_fuels[j];
-                        let fuel_cost = ['Oil','Helium_3'].includes(fuel.r) ? (sup.a === 'space' ? +fuel_adjust(fuel.a,true) : +int_fuel_adjust(fuel.a)) : fuel.a;
-                        let mb_consume = p_on[sup.s] * fuel_cost;
-                        breakdown.p.consume[fuel.r][actions[sup.a][sup.r][sup.s].title] = -(mb_consume);
-                        for (let i=0; i<p_on[sup.s]; i++){
-                            if (!modRes(fuel.r, -(time_multiplier * fuel_cost))){
-                                mb_consume -= (p_on[sup.s] * fuel_cost) - (i * fuel_cost);
-                                p_on[sup.s] = i;
-                                break;
-                            }
-                        }
-                        if (p_on[sup.s] < global[sup.a][sup.s].on){
-                            $(`#space-${sup.s} .on`).addClass('warn');
-                            $(`#space-${sup.s} .on`).prop('title',`ON ${p_on[sup.s]}/${global[sup.a][sup.s].on}`);
-                        }
-                        else {
-                            $(`#space-${sup.s} .on`).removeClass('warn');
-                            $(`#space-${sup.s} .on`).prop('title',`ON`);
-                        }
-                    }
-                }
-
-                global[sup.a][sup.s].s_max = p_on[sup.s] * actions[sup.a][sup.r][sup.s].support();
-                switch (sup.g){
-                    case 'moon':
-                        {
-                            global[sup.a][sup.s].s_max += global.tech['luna'] && global.tech['luna'] >= 2 ? p_on['nav_beacon'] * actions.space.spc_home.nav_beacon.support() : 0;
-                        }
-                        break;
-                    case 'red':
-                        {
-                            global[sup.a][sup.s].s_max += global.tech['mars'] && global.tech['mars'] >= 3 ? p_on['red_tower'] * actions.space.spc_red.red_tower.support() : 0;
-                            global[sup.a][sup.s].s_max += global.tech['luna'] && global.tech['luna'] >= 3 ? p_on['nav_beacon'] * actions.space.spc_home.nav_beacon.support() : 0;
-                        }
-                        break;
-                    case 'tau_home':
-                        {
-                            global[sup.a][sup.s].s_max += p_on['tau_farm'] ? p_on['tau_farm'] : 0;
-                        }
-                        break;
-                    case 'asphodel':
-                        {
-                            global[sup.a][sup.s].s_max += (p_on['rectory'] ? p_on['rectory'] : 0) * actions.eden.eden_asphodel.rectory.support();
-                            global[sup.a][sup.s].s_max += (p_on['corruptor'] ? p_on['corruptor'] : 0) * actions.eden.eden_asphodel.corruptor.support();
-                        }
-                        break;
-                }
-            }
-
-            if (global[sup.a][sup.s] && sup.r === 'spc_eris' && !p_on['ai_core2']){
-                global[sup.a][sup.s].s_max = 0;
-            }
-
             if (global[sup.a][sup.s]){
-                let used_support = 0;
-                let area_structs = global.support[sup.g].map(x => x.split(':')[1]);
-                for (var i = 0; i < area_structs.length; i++){
-                    if (global[sup.a][area_structs[i]]){
-                        let id = actions[sup.a][sup.r2][area_structs[i]].id;
-                        let supportSize = actions[sup.a][sup.r2][area_structs[i]].hasOwnProperty('support') ? actions[sup.a][sup.r2][area_structs[i]].support() * -1 : 1;
-                        let operating = global[sup.a][area_structs[i]].on;
-                        let remaining_support = global[sup.a][sup.s].s_max - used_support;
+                if (global[sup.a][sup.s].count > 0){
+                    // Pay fuel costs for support home
+                    const id = actions[sup.a][sup.r][sup.s].id;
+                    let operating = p_structs.includes(`${sup.r}:${sup.s}`) ? p_on[sup.s] : global[sup.a][sup.s].on;
+                    operating = paySupportFuel(sup.a, sup.r, sup.s, id, operating, time_multiplier);
+                    p_on[sup.s] = operating;
 
-                        if ((operating * supportSize > remaining_support) && !sup.oc){
-                            operating = Math.floor(remaining_support / supportSize);
-                            $(`#${id} .on`).addClass('warn');
-                            $(`#${id} .on`).prop('title',`ON ${operating}/${global[sup.a][area_structs[i]].on}`);
+                    // Add extra support from auxiliary structs
+                    let new_s_max = operating * actions[sup.a][sup.r][sup.s].support();
+                    switch (sup.g){
+                        case 'moon':
+                            {
+                                new_s_max += global.tech['luna'] && global.tech['luna'] >= 2 ? p_on['nav_beacon'] * actions.space.spc_home.nav_beacon.support() : 0;
+                            }
+                            break;
+                        case 'red':
+                            {
+                                new_s_max += global.tech['mars'] && global.tech['mars'] >= 3 ? p_on['red_tower'] * actions.space.spc_red.red_tower.support() : 0;
+                                new_s_max += global.tech['luna'] && global.tech['luna'] >= 3 ? p_on['nav_beacon'] * actions.space.spc_home.nav_beacon.support() : 0;
+                            }
+                            break;
+                        case 'alpha':
+                            {
+                                new_s_max += (p_on['habitat'] ?? 0) * actions.interstellar.int_alpha.habitat.support();
+
+                                p_on['xfer_station'] = paySupportFuel('interstellar', 'int_proxima', 'xfer_station', 'interstellar-xfer_station', p_on['xfer_station'] ?? 0, time_multiplier);
+                                new_s_max += p_on['xfer_station'] * actions.interstellar.int_proxima.xfer_station.support();
+                            }
+                            break;
+                        case 'gateway':
+                            if (p_on['s_gate']){
+                                new_s_max += (p_on['gateway_station'] ?? 0) * actions.galaxy.gxy_stargate.gateway_station.support();
+                                new_s_max += (p_on['telemetry_beacon'] ?? 0) * actions.galaxy.gxy_stargate.telemetry_beacon.support();
+                                new_s_max += (p_on['ship_dock'] ?? 0) * actions.galaxy.gxy_gateway.ship_dock.support();
+                            }
+                            break;
+                        case 'tau_home':
+                            {
+                                new_s_max += (p_on['tau_farm'] ?? 0) * actions.tauceti.tau_home.tau_farm.support();
+                            }
+                            break;
+                        case 'asphodel':
+                            {
+                                new_s_max += (p_on['rectory'] ?? 0) * actions.eden.eden_asphodel.rectory.support();
+                                new_s_max += (p_on['corruptor'] ?? 0) * actions.eden.eden_asphodel.corruptor.support();
+                            }
+                            break;
+                    }
+                    // Round to 2 decimal places
+                    global[sup.a][sup.s].s_max = +new_s_max.toFixed(2);
+                }
+                else {
+                    p_on[sup.s] = 0;
+                }
+
+                // No support for Andromeda when Stargate is off.
+                // No support for Eris when AI Supercore is off.
+                if ((sup.a === 'galaxy' && !p_on['s_gate']) || (sup.r === 'spc_eris' && !p_on['ai_core2'])){
+                    global[sup.a][sup.s].s_max = 0;
+                }
+
+                // Pay support costs for structures that rely on this source of support.
+                // FIXME: Currently set to skip the Gateway System in Andromeda. There is currently a separate loop to handle this, no need to do the same thing twice.
+                if (!sup.skip){
+                    let used_support = 0;
+                    const area_structs = global.support[sup.g].map(x => x.split(':')[1]);
+                    // Loop through support consumers in priority order
+                    for (let i = 0; i < area_structs.length; i++){
+                        const consumer = area_structs[i];
+                        if (global[sup.a][consumer]){
+                            const id = actions[sup.a][sup.r2][consumer].id;
+                            const supportSize = actions[sup.a][sup.r2][consumer].hasOwnProperty('support') ? actions[sup.a][sup.r2][consumer].support() * -1 : 0;
+                            const requested = global[sup.a][consumer].on;
+                            const remaining_support = global[sup.a][sup.s].s_max - used_support;
+                            const max_operating = Math.floor(remaining_support / supportSize);
+
+                            // Exceptionally, allow mining and whaling ships to operate (at reduced efficiency) without full support.
+                            let operating = sup.oc ? requested : Math.min(requested, max_operating);
+
+                            // Pay fuel costs after deciding that support is available to avoid paying excess fuel costs.
+                            operating = paySupportFuel(sup.a, sup.r2, consumer, id, operating, time_multiplier);
+
+                            used_support += operating * supportSize;
+                            // FIXME: It's completely pointless to have the int_on, gal_on, and spire_on structures. We should just use support_on. I don't want to refactor it right now.
+                            if (sup.a === 'interstellar'){
+                                int_on[consumer] = operating;
+                            }
+                            else if (sup.a === 'galaxy'){
+                                gal_on[consumer] = operating;
+                            }
+                            else if (sup.a === 'portal'){
+                                spire_on[consumer] = operating;
+                            }
+                            else {
+                                support_on[consumer] = operating;
+                            }
                         }
                         else {
-                            $(`#${id} .on`).removeClass('warn');
-                            $(`#${id} .on`).prop('title',`ON`);
-                        }
-
-                        if (actions[sup.a][sup.r2][area_structs[i]].hasOwnProperty('support_fuel')){
-                            let s_fuels = actions[sup.a][sup.r2][area_structs[i]].support_fuel();
-                            if (!Array.isArray(s_fuels)){
-                                s_fuels = [s_fuels];
+                            // If the support consumer struct hasn't been encountered yet, then set its support_on to 0 so that later code can rely on this variable to exist.
+                            if (sup.a === 'interstellar'){
+                                int_on[consumer] = 0;
                             }
-                            for (let j=0; j<s_fuels.length; j++){
-                                let fuel = s_fuels[j];
-                                let fuel_cost = ['Oil','Helium_3'].includes(fuel.r) ? (sup.a === 'space' ? +fuel_adjust(fuel.a,true) : +int_fuel_adjust(fuel.a)) : fuel.a;
-                                let mb_consume = operating * fuel_cost;
-                                breakdown.p.consume[fuel.r][actions[sup.a][sup.r2][area_structs[i]].title] = -(mb_consume);
-                                for (let i=0; i<operating; i++){
-                                    if (!modRes(fuel.r, -(time_multiplier * fuel_cost))){
-                                        mb_consume -= (operating * fuel_cost) - (i * fuel_cost);
-                                        operating -= i;
-                                        break;
-                                    }
-                                }
+                            else if (sup.a === 'galaxy'){
+                                gal_on[consumer] = 0;
+                            }
+                            else if (sup.a === 'portal'){
+                                spire_on[consumer] = 0;
+                            }
+                            else {
+                                support_on[consumer] = 0;
                             }
                         }
-
-                        used_support += operating * supportSize;
-                        support_on[area_structs[i]] = operating;
                     }
-                    else {
-                        support_on[area_structs[i]] = 0;
-                    }
+                    // Record total amount of support in use (displayed in UI)
+                    global[sup.a][sup.s].support = used_support;
                 }
-                global[sup.a][sup.s].support = used_support;
             }
-        });
+        }); // End of: Moon Bases, Spaceports, Etc
 
         let womling_technician = 1;
         if (global.tech['womling_technicians']){
@@ -2431,24 +2432,7 @@ function fastLoop(){
             breakdown.p.consume.Helium_3[loc('space_water_freighter_title')] = -(h_consume);
         }
 
-        // Starports
-        if (global.interstellar['starport'] && global.interstellar['starport'].count > 0){
-            let fuel_cost = +int_fuel_adjust(5);
-            let mb_consume = p_on['starport'] * fuel_cost;
-            breakdown.p.consume.Helium_3[loc('interstellar_alpha_starport_title')] = -(mb_consume);
-            for (let i=0; i<p_on['starport']; i++){
-                if (!modRes('Helium_3', -(time_multiplier * fuel_cost))){
-                    mb_consume -= (p_on['starport'] * fuel_cost) - (i * fuel_cost);
-                    p_on['starport'] -= i;
-                    break;
-                }
-            }
-            global.interstellar.starport.s_max = p_on['starport'] * actions.interstellar.int_alpha.starport.support();
-            global.interstellar.starport.s_max += p_on['habitat'] * actions.interstellar.int_alpha.habitat.support();
-            global.interstellar.starport.s_max += p_on['xfer_station'] * actions.interstellar.int_proxima.xfer_station.support();
-        }
-
-        // Droids
+        // Mining Droids
         let miner_droids = {
             adam: 0,
             uran: 0,
@@ -2456,114 +2440,24 @@ function fastLoop(){
             alum: 0,
         };
 
-        if (global.interstellar['starport']){
-            let used_support = 0;
-            let structs = global.support.alpha.map(x => x.split(':')[1]);
-            for (var i = 0; i < structs.length; i++){
-                if (global.interstellar[structs[i]]){
-                    let operating = global.interstellar[structs[i]].on;
-                    let id = actions.interstellar.int_alpha[structs[i]].id;
-                    if (used_support + operating > global.interstellar.starport.s_max){
-                        operating -=  (used_support + operating) - global.interstellar.starport.s_max;
-                        $(`#${id} .on`).addClass('warn');
-                        $(`#${id} .on`).prop('title',`ON ${operating}/${global.interstellar[structs[i]].on}`);
-                    }
-                    else {
-                        $(`#${id} .on`).removeClass('warn');
-                        $(`#${id} .on`).prop('title',`ON`);
-                    }
-                    used_support += operating;
-                    int_on[structs[i]] = operating;
-                }
-                else {
-                    int_on[structs[i]] = 0;
-                }
-            }
-            global.interstellar.starport.support = used_support;
+        if (global.interstellar.hasOwnProperty('mining_droid') && global.interstellar.mining_droid.count > 0){
+            let on_droid = int_on['mining_droid'];
+            let max_droid = global.interstellar.mining_droid.on;
+            let eff = max_droid > 0 ? on_droid / max_droid : 0;
+            let remaining = max_droid;
 
-            if (global.interstellar.hasOwnProperty('mining_droid') && global.interstellar.mining_droid.count > 0){
-                let on_droid = int_on['mining_droid'];
-                let max_droid = global.interstellar.mining_droid.on;
-                let eff = max_droid > 0 ? on_droid / max_droid : 0;
-                let remaining = max_droid;
-
-                ['adam','uran','coal','alum'].forEach(function(res){
-                    remaining -= global.interstellar.mining_droid[res];
-                    if (remaining < 0) {
-                        global.interstellar.mining_droid[res] += remaining;
-                        remaining = 0;
-                    }
-                    miner_droids[res] = global.interstellar.mining_droid[res] * eff;
-                });
-            }
-        }
-
-        // Starbase
-        if (global.galaxy['starbase'] && global.galaxy['starbase'].count > 0){
-            let fuel_cost = +int_fuel_adjust(25);
-            let mb_consume = p_on['starbase'] * fuel_cost;
-            breakdown.p.consume.Helium_3[loc('galaxy_starbase')] = -(mb_consume);
-            for (let i=0; i<p_on['starbase']; i++){
-                if (!modRes('Helium_3', -(time_multiplier * fuel_cost))){
-                    mb_consume -= (p_on['starbase'] * fuel_cost) - (i * fuel_cost);
-                    p_on['starbase'] -= i;
-                    break;
+            ['adam','uran','coal','alum'].forEach(function(res){
+                remaining -= global.interstellar.mining_droid[res];
+                if (remaining < 0) {
+                    global.interstellar.mining_droid[res] += remaining;
+                    remaining = 0;
                 }
-            }
-            if (p_on['s_gate']){
-                global.galaxy.starbase.s_max = p_on['starbase'] * actions.galaxy.gxy_gateway.starbase.support();
-                if (p_on['gateway_station']){
-                    global.galaxy.starbase.s_max += p_on['gateway_station'] * actions.galaxy.gxy_stargate.gateway_station.support();
-                }
-                if (p_on['telemetry_beacon']){
-                    global.galaxy.starbase.s_max += p_on['telemetry_beacon'] * actions.galaxy.gxy_stargate.telemetry_beacon.support();
-                }
-                if (p_on['ship_dock']){
-                    global.galaxy.starbase.s_max += p_on['ship_dock'] * actions.galaxy.gxy_gateway.ship_dock.support();
-                }
-            }
-            else {
-                global.galaxy.starbase.s_max = 0;
-            }
-        }
-
-        if (global.galaxy['starbase']){
-            let used_support = 0;
-            let gateway_structs = global.support.gateway.map(x => x.split(':')[1]);
-            for (var i = 0; i < gateway_structs.length; i++){
-                if (global.galaxy[gateway_structs[i]]){
-                    let operating = global.galaxy[gateway_structs[i]].on;
-                    let id = actions.galaxy.gxy_gateway[gateway_structs[i]].id;
-                    let operating_cost = -(actions.galaxy.gxy_gateway[gateway_structs[i]].support());
-                    let max_operating = Math.floor((global.galaxy.starbase.s_max - used_support) / operating_cost);
-                    if (operating > max_operating){
-                        operating = max_operating;
-                        $(`#${id} .on`).addClass('warn');
-                        $(`#${id} .on`).prop('title',`ON ${operating}/${global.galaxy[gateway_structs[i]].on}`);
-                    }
-                    else {
-                        $(`#${id} .on`).removeClass('warn');
-                        $(`#${id} .on`).prop('title',`ON`);
-                    }
-                    used_support += operating * operating_cost;
-                    gal_on[gateway_structs[i]] = operating;
-                }
-                else {
-                    gal_on[gateway_structs[i]] = 0;
-                }
-            }
-            global.galaxy.starbase.support = used_support;
-        }
-
-        // Foothold
-        if (global.galaxy['foothold'] && global.galaxy.foothold.count > 0){
-            global.galaxy.foothold.s_max = p_on['s_gate'] * p_on['foothold'] * actions.galaxy.gxy_alien2.foothold.support();
+                miner_droids[res] = global.interstellar.mining_droid[res] * eff;
+            });
         }
 
         // Guard Post
         if (global.portal['guard_post']){
-            global.portal.guard_post.s_max = global.portal.guard_post.count * actions.portal.prtl_ruins.guard_post.support();
-
             if (global.portal.guard_post.on > 0){
                 let army = global.portal.fortress.garrison - (global.portal.fortress.patrols * global.portal.fortress.patrol_size);
                 if (p_on['soul_forge']){
@@ -2578,136 +2472,7 @@ function fastLoop(){
                 }
             }
 
-            global.portal.guard_post.support = global.portal.guard_post.on;
-        }
-
-        // harbor
-        if (global.portal['harbor']){
-            global.portal.harbor.s_max = p_on['harbor'] * actions.portal.prtl_lake.harbor.support();
-        }
-
-        // Purifier
-        if (global.portal['purifier']){
-            global.portal.purifier.s_max = +(p_on['purifier'] * actions.portal.prtl_spire.purifier.support()).toFixed(2);
-
-            let used_support = 0;
-            let purifier_structs = global.support.spire.map(x => x.split(':')[1]);
-            for (var i = 0; i < purifier_structs.length; i++){
-                if (global.portal[purifier_structs[i]]){
-                    let operating = global.portal[purifier_structs[i]].on;
-                    let id = actions.portal.prtl_spire[purifier_structs[i]].id;
-                    if (used_support + operating > global.portal.purifier.s_max){
-                        operating -= (used_support + operating) - global.portal.purifier.s_max;
-                        $(`#${id} .on`).addClass('warn');
-                        $(`#${id} .on`).prop('title',`ON ${operating}/${global.portal[purifier_structs[i]].on}`);
-                    }
-                    else {
-                        $(`#${id} .on`).removeClass('warn');
-                        $(`#${id} .on`).prop('title',`ON`);
-                    }
-                    used_support += operating * -(actions.portal.prtl_spire[purifier_structs[i]].support());
-                    spire_on[purifier_structs[i]] = operating;
-                }
-                else {
-                    spire_on[purifier_structs[i]] = 0;
-                }
-            }
-            global.portal.purifier.support = used_support;
-        }
-
-        // Space Station
-        if (global.space['space_station'] && global.space['space_station'].count > 0){
-            let fuel_cost = +fuel_adjust(2.5,true);
-            let ss_consume = p_on['space_station'] * fuel_cost;
-            breakdown.p.consume.Helium_3[loc('space_belt_station_title')] = -(ss_consume);
-            for (let i=0; i<p_on['space_station']; i++){
-                if (!modRes('Helium_3', -(time_multiplier * fuel_cost))){
-                    ss_consume -= (p_on['space_station'] * fuel_cost) - (i * fuel_cost);
-                    p_on['space_station'] -= i;
-                    break;
-                }
-            }
-        }
-
-        if (global.space['space_station']){
-            let used_support = 0;
-            let belt_structs = global.support.belt.map(x => x.split(':')[1]);
-            for (var i = 0; i < belt_structs.length; i++){
-                if (global.space[belt_structs[i]]){
-                    let operating = global.space[belt_structs[i]].on;
-                    let id = actions.space.spc_belt[belt_structs[i]].id;
-                    if (used_support + (operating * -(actions.space.spc_belt[belt_structs[i]].support())) > global.space.space_station.s_max){
-                        let excess = used_support + (operating * -(actions.space.spc_belt[belt_structs[i]].support())) - global.space.space_station.s_max;
-                        operating -= Math.ceil(excess / -(actions.space.spc_belt[belt_structs[i]].support()));
-                        $(`#${id} .on`).addClass('warn');
-                        $(`#${id} .on`).prop('title',`ON ${operating}/${global.space[belt_structs[i]].on}`);
-                    }
-                    else {
-                        $(`#${id} .on`).removeClass('warn');
-                        $(`#${id} .on`).prop('title',`ON`);
-                    }
-                    used_support += (operating * -(actions.space.spc_belt[belt_structs[i]].support()));
-                    support_on[belt_structs[i]] = operating;
-                }
-                else {
-                    support_on[belt_structs[i]] = 0;
-                }
-            }
-            global.space.space_station.support = used_support;
-        }
-
-        if (global.interstellar['nexus'] && global.interstellar['nexus'].count > 0){
-            let cash_cost = 350;
-            let mb_consume = p_on['nexus'] * cash_cost;
-            breakdown.p.consume.Money[loc('interstellar_nexus_bd')] = -(mb_consume);
-            for (let i=0; i<p_on['nexus']; i++){
-                if (!modRes('Money', -(time_multiplier * cash_cost))){
-                    mb_consume -= (p_on['nexus'] * cash_cost) - (i * cash_cost);
-                    p_on['nexus'] -= i;
-                    break;
-                }
-            }
-            global.interstellar.nexus.s_max = p_on['nexus'] * actions.interstellar.int_nebula.nexus.support();
-        }
-
-        if (global.interstellar['nexus']){
-            let used_support = 0;
-            let structs = global.support.nebula.map(x => x.split(':')[1]);
-            for (var i = 0; i < structs.length; i++){
-                if (global.interstellar[structs[i]]){
-                    let operating = global.interstellar[structs[i]].on;
-                    let id = actions.interstellar.int_nebula[structs[i]].id;
-                    if (used_support + operating > global.interstellar.nexus.s_max){
-                        operating -=  (used_support + operating) - global.interstellar.nexus.s_max;
-                        $(`#${id} .on`).addClass('warn');
-                        $(`#${id} .on`).prop('title',`ON ${operating}/${global.interstellar[structs[i]].on}`);
-                    }
-                    else {
-                        $(`#${id} .on`).removeClass('warn');
-                        $(`#${id} .on`).prop('title',`ON`);
-                    }
-                    used_support += operating;
-                    int_on[structs[i]] = operating;
-                }
-                else {
-                    int_on[structs[i]] = 0;
-                }
-            }
-            global.interstellar.nexus.support = used_support;
-        }
-
-        // Transfer Station
-        if (global.interstellar['xfer_station'] && p_on['xfer_station']){
-            let fuel_cost = 0.28;
-            let xfer_consume = p_on['xfer_station'] * fuel_cost;
-            breakdown.p.consume.Uranium[loc('interstellar_xfer_station_title')] = -(xfer_consume);
-            for (let i=0; i<p_on['xfer_station']; i++){
-                if (!modRes('Uranium', -(time_multiplier * fuel_cost))){
-                    xfer_consume -= (p_on['xfer_station'] * fuel_cost) - (i * fuel_cost);
-                    p_on['xfer_station'] -= i;
-                    break;
-                }
-            }
+            global.portal.guard_post.support = p_on['guard_post'];
         }
 
         // Foward Operating Base
@@ -5089,7 +4854,7 @@ function fastLoop(){
                 if (global.stats.achieve['lamentis'] && global.stats.achieve.lamentis.l >= 2){
                     steel_base *= 1.1;
                 }
-                for (i = 4; i <= 6; i++) {
+                for (let i = 4; i <= 6; i++) {
                     if (global.tech['smelting'] >= i){
                         steel_base *= 1.2;
                     }
@@ -6847,7 +6612,7 @@ function fastLoop(){
 
         if (p_on['s_gate'] && global.resource.Adamantite.display && global.galaxy['armed_miner'] && gal_on['armed_miner'] > 0){
             let base = gal_on['armed_miner'] * 0.65 * production('psychic_boost','Iridium');
-            let foothold = 1 + ((gal_on['ore_processor'] ?? 0) * 0.1);
+            let foothold = 1 + (gal_on['ore_processor'] * 0.1);
             let pirate = piracy('gxy_alien2');
             let delta = base * global_multiplier * pirate * foothold * hunger * shrineMetal.mult * iridium_smelter_mult * zigVal;
             if (global.race['gravity_well']){ delta = teamster(delta); }
@@ -7155,7 +6920,7 @@ function fastLoop(){
 
         if (p_on['s_gate'] && global.resource.Adamantite.display && global.galaxy['armed_miner'] && gal_on['armed_miner'] > 0){
             let base = gal_on['armed_miner'] * 0.23 * production('psychic_boost','Adamantite');
-            let foothold = 1 + ((gal_on['ore_processor'] ?? 0) * 0.1);
+            let foothold = 1 + (gal_on['ore_processor'] * 0.1);
             let pirate = piracy('gxy_alien2');
             let delta = base * global_multiplier * pirate * foothold * shrineMetal.mult * zigVal;
 
@@ -7439,7 +7204,7 @@ function fastLoop(){
 
         if (p_on['s_gate'] && global.resource.Bolognium.display && global.galaxy['armed_miner'] && gal_on['armed_miner'] > 0){
             let base = gal_on['armed_miner'] * 0.032 * production('psychic_boost','Bolognium');
-            let foothold = 1 + ((gal_on['ore_processor'] ?? 0)* 0.1);
+            let foothold = 1 + (gal_on['ore_processor'] * 0.1);
             let pirate = piracy('gxy_alien2');
             let delta = base * global_multiplier * pirate * foothold * zigVal;
 

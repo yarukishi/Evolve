@@ -1,5 +1,5 @@
-import { save, global, seededRandom, webWorker, keyMultiplier, sizeApproximation, p_on, support_on, int_on, gal_on } from './vars.js';
-import { vBind, messageQueue, clearElement, popover, clearPopper, flib, powerModifier, powerCostMod, calcPrestige, spaceCostMultiplier, darkEffect, eventActive, calcGenomeScore, randomKey, getTraitDesc, deepClone, get_qlevel, timeFormat } from './functions.js';
+import { save, global, seededRandom, webWorker, keyMultiplier, sizeApproximation, p_on, support_on, int_on, gal_on, breakdown } from './vars.js';
+import { vBind, messageQueue, clearElement, popover, clearPopper, flib, powerModifier, powerCostMod, calcPrestige, spaceCostMultiplier, darkEffect, eventActive, calcGenomeScore, randomKey, getTraitDesc, deepClone, get_qlevel, timeFormat, modRes } from './functions.js';
 import { unlockAchieve, unlockFeat, universeAffix } from './achieve.js';
 import { races, traits, genus_def, genusVars, planetTraits, biomes, traitCostMod } from './races.js';
 import { spatialReasoning, unlockContainers, drawResourceTab, atomic_mass } from './resources.js';
@@ -2188,6 +2188,7 @@ const spaceProjects = {
                 return `<div>${loc('plus_max_resource',[jobScale(3),loc('job_space_miner')])}</div>${elerium}<div class="has-text-caution">${loc('space_belt_station_effect3',[helium])}</div><div class="has-text-caution">${loc('space_belt_station_effect4',[food,$(this)[0].powered(),global.resource.Food.name])}</div>`;
             },
             support(){ return jobScale(3); },
+            support_fuel(){ return { r: 'Helium_3', a: 2.5 }; },
             powered(){ return powerCostMod(3); },
             refresh: true,
             action(args){
@@ -2741,6 +2742,7 @@ const interstellarProjects = {
                 return `<div>${loc('interstellar_alpha_starport_effect1',[$(this)[0].support()])}</div><div class="has-text-caution">${loc('interstellar_alpha_starport_effect2',[helium,$(this)[0].powered()])}</div><div class="has-text-caution">${loc('interstellar_alpha_starport_effect3',[food,global.resource.Food.name])}</div>`;
             },
             support(){ return 5; },
+            support_fuel(){ return { r: 'Helium_3', a: 5 }; },
             powered(){ return powerCostMod(10); },
             powerBalancer(){
                 return [{ s: global.interstellar.starport.s_max - global.interstellar.starport.support }];
@@ -3381,6 +3383,7 @@ const interstellarProjects = {
                 return `<div>${loc('interstellar_alpha_starport_effect1',[$(this)[0].support()])}</div><div>${loc('plus_max_resource',[oil,global.resource.Oil.name])}</div><div>${loc('plus_max_resource',[helium,global.resource.Helium_3.name])}</div><div>${loc('plus_max_resource',[uranium,global.resource.Uranium.name])}</div>${det}<div class="has-text-caution">${loc('city_fission_power_effect',[fuel])}</div><div class="has-text-caution">${loc('minus_power',[$(this)[0].powered()])}</div>`;
             },
             support(){ return 1; },
+            support_fuel(){ return { r: 'Uranium', a: 0.28 }; },
             powered(){ return powerCostMod(1); },
             powerBalancer(){
                 return [{ s: global.interstellar.starport.s_max - global.interstellar.starport.support }];
@@ -3754,6 +3757,7 @@ const interstellarProjects = {
                 return `<div>${loc('interstellar_nexus_effect1',[$(this)[0].support()])}</div><div>${loc('plus_max_resource',[oil,global.resource.Oil.name])}</div><div>${loc('plus_max_resource',[helium,global.resource.Helium_3.name])}</div><div>${loc('plus_max_resource',[deuterium,global.resource.Deuterium.name])}</div><div>${loc('plus_max_resource',[elerium,global.resource.Elerium.name])}</div><div class="has-text-caution">${loc('interstellar_nexus_effect2',[$(this)[0].powered(),350])}</div>`;
             },
             support(){ return 2; },
+            support_fuel(){ return { r: 'Money', a: 350 }; },
             powered(){ return powerCostMod(8); },
             powerBalancer(){
                 return [{ s: global.interstellar.nexus.s_max - global.interstellar.nexus.support }];
@@ -4892,6 +4896,7 @@ const galaxyProjects = {
                 return `<div class="has-text-advanced">${loc('galaxy_defense_platform_effect',[25])}</div><div>${loc('galaxy_gateway_support',[$(this)[0].support()])}</div><div>${loc('plus_max_soldiers',[soldiers])}</div><div class="has-text-caution">${loc('interstellar_alpha_starport_effect2',[helium,$(this)[0].powered(wiki)])}</div><div class="has-text-caution">${loc('interstellar_alpha_starport_effect3',[food,global.resource.Food.name])}</div>`;
             },
             support(){ return 2; },
+            support_fuel(){ return {r: 'Helium_3', a: 25}; },
             powered(wiki){ return powerCostMod(isStargateOn(wiki) ? 12 : 0); },
             powerBalancer(){
                 return [{ s: global.galaxy.starbase.s_max - global.galaxy.starbase.support }];
@@ -6015,6 +6020,7 @@ const galaxyProjects = {
                 return `<div class="has-text-advanced">${loc('galaxy_defense_platform_effect',[50])}</div><div>${loc('galaxy_foothold_effect',[$(this)[0].support(),races[global.galaxy.hasOwnProperty('alien2') ? global.galaxy.alien2.id : global.race.species].solar.red])}</div><div class="has-text-caution">${loc('galaxy_foothold_effect2',[elerium,$(this)[0].powered(wiki)])}</div>`;
             },
             support(){ return 4; },
+            support_fuel(){ return {r: 'Elerium', a: 2.5}; },
             powered(wiki){ return powerCostMod(isStargateOn(wiki) ? 20 : 0); },
             powerBalancer(){
                 return [{ s: global.galaxy.foothold.s_max - global.galaxy.foothold.support }];
@@ -8651,3 +8657,38 @@ export function isStargateOn(wiki){
     }
     return Boolean(p_on['s_gate']);
 }
+
+const adjustable_fuels = ['Oil','Helium_3'];
+export function paySupportFuel(area, region, struct, id, operating, time_multiplier){
+    if (actions[area][region][struct].hasOwnProperty('support_fuel')){
+        let s_fuels = actions[area][region][struct].support_fuel();
+        if (!Array.isArray(s_fuels)){
+            s_fuels = [s_fuels];
+        }
+
+        for (let j=0; j<s_fuels.length; j++){
+            const fuel = s_fuels[j];
+            const fuel_cost = adjustable_fuels.includes(fuel.r) ? (area === 'space' ? +fuel_adjust(fuel.a,true) : +int_fuel_adjust(fuel.a)) : fuel.a;
+            const fuel_cost_adj = fuel_cost * time_multiplier;
+            const max_fueled = Math.floor(global.resource[fuel.r].amount / fuel_cost_adj);
+            if (max_fueled < operating) {
+                operating = max_fueled;
+            }
+            modRes(fuel.r, -fuel_cost_adj * operating);
+            const mb_consume = operating * fuel_cost;
+            breakdown.p.consume[fuel.r][actions[area][region][struct].title] = -(mb_consume);
+        }
+
+        // Update on/off toggle controls with current support status
+        if (operating < global[area][struct].on){
+            $(`#${id} .on`).addClass('warn');
+            $(`#${id} .on`).prop('title',`ON ${operating}/${global[area][struct].on}`);
+        }
+        else {
+            $(`#${id} .on`).removeClass('warn');
+            $(`#${id} .on`).prop('title',`ON`);
+        }
+    }
+    return operating;
+}
+
